@@ -1,10 +1,16 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 
 export default function Navbar() {
   const { itemCount } = useCart();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, isLoading, user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate("/");
+  };
 
   return (
     <header className="border-b border-ink/10 bg-paper/95 backdrop-blur-sm sticky top-0 z-10">
@@ -28,21 +34,25 @@ export default function Navbar() {
             )}
           </Link>
 
-          {isAuthenticated ? (
-            <>
-              <Link to="/seller/dashboard" className="hover:text-plum transition-colors">
-                Dashboard
+          {/* Show nothing here while a saved login is being checked, so the
+              link doesn't flash from "Login" to "Log out" */}
+          {!isLoading &&
+            (isAuthenticated ? (
+              <>
+                {user.role === "seller" && (
+                  <Link to="/seller/dashboard" className="hover:text-plum transition-colors">
+                    Dashboard
+                  </Link>
+                )}
+                <button onClick={handleLogout} className="hover:text-plum transition-colors">
+                  Log out
+                </button>
+              </>
+            ) : (
+              <Link to="/login" className="hover:text-plum transition-colors">
+                Login
               </Link>
-              <button onClick={logout} className="hover:text-plum transition-colors">
-                Log out
-              </button>
-            </>
-          ) : (
-            <Link to="/login" className="hover:text-plum transition-colors">
-              <span className="hidden sm:inline">Sell on Kaarigar</span>
-              <span className="sm:hidden">Sell</span>
-            </Link>
-          )}
+            ))}
         </nav>
       </div>
     </header>

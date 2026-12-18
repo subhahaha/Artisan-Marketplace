@@ -20,4 +20,12 @@ export const config = {
     .split(",")
     .map(stripTrailingSlash)
     .filter(Boolean),
+
+  // Secret used to sign login tokens. Anyone who knows it can forge a login,
+  // so it lives only in server/.env (or Render's environment settings).
+  jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
+
+  // Failed login/register attempts allowed per IP every 15 minutes.
+  authRateLimit: Number(process.env.AUTH_RATE_LIMIT) || 10,
 };

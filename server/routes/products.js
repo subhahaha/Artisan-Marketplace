@@ -1,12 +1,13 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import Product from "../models/Product.js";
+import { requireAuth, requireRole } from "../middleware/requireAuth.js";
 
 const router = Router();
 
 // Only these fields can be set by the client. Anything else in the request
-// body (id, source, createdAt...) is ignored, so a client can't, for example,
-// create a "catalog" product or overwrite an id.
+// body (id, source, owner...) is ignored, so a client can't, for example,
+// create a "catalog" product or give a listing to someone else.
 const EDITABLE_FIELDS = [
   "name",
   "category",
@@ -26,33 +27,53 @@ function pickEditable(body = {}) {
 
 const notFound = (res) => res.status(404).json({ error: "Listing not found" });
 
-// --- Starter catalog (read-only) ---------------------------------------
+// Everything below this line that changes data needs a logged-in seller.
+const sellerOnly = [requireAuth, requireRole("seller")];
+
+// --- Public: anyone can browse -----------------------------------------
 
 router.get("/products", async (_req, res) => {
   const products = await Product.find({ source: "catalog" }).sort({ _id: 1 });
   res.json(products);
 });
 
-// --- Seller listings (full CRUD) ---------------------------------------
-
 router.get("/sellerProducts", async (_req, res) => {
   const products = await Product.find({ source: "seller" }).sort({ _id: 1 });
   res.json(products);
 });
 
-router.post("/sellerProducts", async (req, res) => {
+// --- Seller dashboard ---------------------------------------------------
+
+// Must stay above the "/:id" routes so "mine" isn't read as an id.
+router.get("/sellerProducts/mine", sellerOnly, async (req, res) => {
+  const products = await Product.find({
+    source: "seller",
+    owner: req.user._id,
+  }).sort({ _id: 1 });
+  res.json(products);
+});
+
+router.post("/sellerProducts", sellerOnly, async (req, res) => {
   const product = await Product.create({
     ...pickEditable(req.body),
     source: "seller",
+    owner: req.user._id,
+    seller: req.user.name,
   });
   res.status(201).json(product);
 });
 
-router.put("/sellerProducts/:id", async (req, res) => {
+router.put("/sellerProducts/:id", sellerOnly, async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) return notFound(res);
 
-  const product = await Product.findOne({ _id: id, source: "seller" });
+  // Filtering by owner means other sellers' listings simply "don't exist"
+  // for this user, so they can't edit or even probe them.
+  const product = await Product.findOne({
+    _id: id,
+    source: "seller",
+    owner: req.user._id,
+  });
   if (!product) return notFound(res);
 
   product.set(pickEditable(req.body));
@@ -60,11 +81,15 @@ router.put("/sellerProducts/:id", async (req, res) => {
   res.json(product);
 });
 
-router.delete("/sellerProducts/:id", async (req, res) => {
+router.delete("/sellerProducts/:id", sellerOnly, async (req, res) => {
   const { id } = req.params;
   if (!mongoose.isValidObjectId(id)) return notFound(res);
 
-  const result = await Product.deleteOne({ _id: id, source: "seller" });
+  const result = await Product.deleteOne({
+    _id: id,
+    source: "seller",
+    owner: req.user._id,
+  });
   if (result.deletedCount === 0) return notFound(res);
   res.status(204).end();
 });

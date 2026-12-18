@@ -2,11 +2,16 @@ import express from "express";
 import cors from "cors";
 import mongoose from "mongoose";
 import { config } from "./config.js";
+import authRouter from "./routes/auth.js";
 import productsRouter from "./routes/products.js";
 
 // The Express app is built here and started in index.js. Keeping them apart
 // means the app can be imported by tests without opening a port.
 const app = express();
+
+// Render sits behind a proxy. Trusting one hop lets the rate limiter see each
+// visitor's real IP instead of the proxy's.
+app.set("trust proxy", 1);
 
 app.use(cors({ origin: config.clientUrls }));
 app.use(express.json({ limit: "100kb" }));
@@ -18,6 +23,7 @@ app.get("/health", (_req, res) => {
   });
 });
 
+app.use(authRouter);
 app.use(productsRouter);
 
 app.use((_req, res) => {
@@ -29,6 +35,13 @@ app.use((_req, res) => {
 app.use((err, _req, res, _next) => {
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Invalid JSON body" });
+  }
+
+  // Errors we raised ourselves with a list of field problems (see routes/auth.js)
+  if (err.details) {
+    return res
+      .status(err.status || 400)
+      .json({ error: err.message, details: err.details });
   }
 
   if (err.name === "ValidationError") {

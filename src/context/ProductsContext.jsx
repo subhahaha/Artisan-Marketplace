@@ -2,56 +2,78 @@ import { createContext, useContext } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   fetchBaseProducts,
-  fetchSellerProducts,
+  fetchPublicSellerProducts,
+  fetchMyProducts,
   createSellerProduct,
   updateSellerProduct as updateSellerProductApi,
   deleteSellerProduct as deleteSellerProductApi,
 } from "../api/productsApi";
+import { useAuth } from "./AuthContext";
 
 const ProductsContext = createContext(null);
 
 export function ProductsProvider({ children }) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const isSeller = user?.role === "seller";
 
+  // What every visitor sees in the shop
   const baseProductsQuery = useQuery({
     queryKey: ["baseProducts"],
     queryFn: fetchBaseProducts,
   });
-
-  const sellerProductsQuery = useQuery({
-    queryKey: ["sellerProducts"],
-    queryFn: fetchSellerProducts,
+  const publicSellerQuery = useQuery({
+    queryKey: ["publicSellerProducts"],
+    queryFn: fetchPublicSellerProducts,
   });
 
-  const invalidateSellerProducts = () =>
-    queryClient.invalidateQueries({ queryKey: ["sellerProducts"] });
+  // Only the logged-in seller's own listings (for the dashboard). The user id
+  // is part of the key so one account's data is never shown to the next.
+  const myProductsQuery = useQuery({
+    queryKey: ["myProducts", user?.id],
+    queryFn: fetchMyProducts,
+    enabled: isSeller,
+  });
+
+  // After any change, refresh both the public shop list and the dashboard list.
+  // Returning the promise makes the mutation wait until the fresh data has
+  // arrived, so the dashboard is up to date by the time the page navigates.
+  const refreshListings = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["publicSellerProducts"] }),
+      queryClient.invalidateQueries({ queryKey: ["myProducts"] }),
+    ]);
 
   const addMutation = useMutation({
     mutationFn: createSellerProduct,
-    onSuccess: invalidateSellerProducts,
+    onSuccess: refreshListings,
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, product }) => updateSellerProductApi(id, product),
-    onSuccess: invalidateSellerProducts,
+    onSuccess: refreshListings,
   });
 
   const deleteMutation = useMutation({
     mutationFn: deleteSellerProductApi,
-    onSuccess: invalidateSellerProducts,
+    onSuccess: refreshListings,
   });
 
   const baseProducts = baseProductsQuery.data || [];
-  const sellerProducts = sellerProductsQuery.data || [];
-  const allProducts = [...baseProducts, ...sellerProducts];
+  const publicSellerProducts = publicSellerQuery.data || [];
 
-  const isLoading = baseProductsQuery.isLoading || sellerProductsQuery.isLoading;
-  const isError = baseProductsQuery.isError || sellerProductsQuery.isError;
+  // Same names as before, so the pages that use them don't need to change:
+  //   allProducts    = everything in the shop
+  //   sellerProducts = the logged-in seller's own listings
+  const allProducts = [...baseProducts, ...publicSellerProducts];
+  const sellerProducts = myProductsQuery.data || [];
 
-  // kept as async functions with the same names/shape as the old
-  // useReducer version, so pages that already call addProduct(data) etc.
-  // don't need to change how they call these — only the internals moved
-  // from localStorage to a real API.
+  const isLoading =
+    baseProductsQuery.isLoading ||
+    publicSellerQuery.isLoading ||
+    (isSeller && myProductsQuery.isLoading);
+  const isError = baseProductsQuery.isError || publicSellerQuery.isError;
+
   const addProduct = (product) => addMutation.mutateAsync(product);
   const updateProduct = (product) =>
     updateMutation.mutateAsync({ id: product.id, product });

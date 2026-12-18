@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import { useProducts } from "../context/ProductsContext";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 
 export default function ProductDetail() {
   const { id } = useParams();
-  const { allProducts } = useProducts();
+  const navigate = useNavigate();
+  const { allProducts, isLoading, isError } = useProducts();
   const { cart, addItem } = useCart();
+  const { isAuthenticated } = useAuth();
   const [justAdded, setJustAdded] = useState(false);
   const product = allProducts.find((p) => p.id === id);
 
@@ -14,11 +17,52 @@ export default function ProductDetail() {
   const remaining = product ? product.stock - (inCart?.quantity || 0) : 0;
 
   const handleAddToCart = () => {
+    // Shopping needs an account: send visitors to log in, and bring them
+    // back to this product afterwards.
+    if (!isAuthenticated) {
+      navigate("/login", { state: { from: `/product/${id}`, reason: "cart" } });
+      return;
+    }
     if (remaining <= 0) return;
     addItem(product);
     setJustAdded(true);
     setTimeout(() => setJustAdded(false), 1500);
   };
+
+  // Don't say "not found" while the products are still being fetched
+  if (isLoading) {
+    return (
+      <div className="max-w-6xl mx-auto px-6 py-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
+          <div className="aspect-[4/5] bg-paper-dark rounded-sm animate-pulse" />
+          <div className="flex flex-col gap-4">
+            <div className="h-6 w-24 bg-paper-dark rounded-sm animate-pulse" />
+            <div className="h-10 w-3/4 bg-paper-dark rounded-sm animate-pulse" />
+            <div className="h-24 bg-paper-dark rounded-sm animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!product && isError) {
+    return (
+      <div className="max-w-6xl mx-auto px-6 py-20 text-center">
+        <p className="font-display text-2xl text-plum mb-2">
+          Couldn't load this product
+        </p>
+        <p className="text-ink-soft mb-6">
+          The server isn't responding. Try again in a moment.
+        </p>
+        <Link
+          to="/"
+          className="inline-block bg-plum text-paper px-5 py-2.5 rounded-sm text-sm font-medium hover:bg-plum-light transition-colors"
+        >
+          Back to shop
+        </Link>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -93,11 +137,16 @@ export default function ProductDetail() {
 
           <button
             onClick={handleAddToCart}
-            disabled={remaining <= 0}
+            disabled={isAuthenticated && remaining <= 0}
             className="w-full sm:w-auto bg-plum text-paper px-8 py-3 rounded-sm font-medium hover:bg-plum-light transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            {justAdded ? "Added ✓" : remaining <= 0 ? "Max in cart" : "Add to cart"}
+            {justAdded
+              ? "Added ✓"
+              : isAuthenticated && remaining <= 0
+              ? "Max in cart"
+              : "Add to cart"}
           </button>
+
         </div>
       </div>
     </div>

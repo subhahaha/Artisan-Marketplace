@@ -1,48 +1,17 @@
-// Falls back to localhost for local development. Once deployed, set
-// VITE_API_URL in your hosting provider's environment variables to point
-// at the deployed backend instead.
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3001";
+import { request } from "./client";
 
-async function handleResponse(res) {
-  if (!res.ok) {
-    throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-  }
-  return res.json();
-}
+// Public: anyone can browse
+export const fetchBaseProducts = () => request("/products");
+export const fetchPublicSellerProducts = () => request("/sellerProducts");
 
-export async function fetchBaseProducts() {
-  const res = await fetch(`${BASE_URL}/products`);
-  return handleResponse(res);
-}
+// Seller only: these send the login token
+export const fetchMyProducts = () => request("/sellerProducts/mine", { auth: true });
 
-export async function fetchSellerProducts() {
-  const res = await fetch(`${BASE_URL}/sellerProducts`);
-  return handleResponse(res);
-}
+export const createSellerProduct = (product) =>
+  request("/sellerProducts", { method: "POST", body: product, auth: true });
 
-export async function createSellerProduct(product) {
-  const res = await fetch(`${BASE_URL}/sellerProducts`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(product),
-  });
-  return handleResponse(res);
-}
+export const updateSellerProduct = (id, product) =>
+  request(`/sellerProducts/${id}`, { method: "PUT", body: product, auth: true });
 
-export async function updateSellerProduct(id, product) {
-  const res = await fetch(`${BASE_URL}/sellerProducts/${id}`, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(product),
-  });
-  return handleResponse(res);
-}
-
-export async function deleteSellerProduct(id) {
-  const res = await fetch(`${BASE_URL}/sellerProducts/${id}`, {
-    method: "DELETE",
-  });
-  if (!res.ok) {
-    throw new Error(`Request failed: ${res.status} ${res.statusText}`);
-  }
-}
+export const deleteSellerProduct = (id) =>
+  request(`/sellerProducts/${id}`, { method: "DELETE", auth: true });

@@ -1,12 +1,21 @@
 import mongoose from "mongoose";
 import { config } from "./config.js";
 import app from "./app.js";
-import { seedCatalogIfEmpty } from "./seed.js";
+import { seedCatalogIfEmpty, seedDemoSellerIfMissing } from "./seed.js";
 
 async function start() {
   if (!config.mongoUri) {
     console.error(
-      "MONGODB_URI is not set. Copy server/.env.example to server/.env and add your MongoDB Atlas connection string."
+      "MONGODB_URI is not set. Create server/.env and add your MongoDB Atlas connection string."
+    );
+    process.exit(1);
+  }
+
+  if (!config.jwtSecret || config.jwtSecret.length < 32) {
+    console.error(
+      "JWT_SECRET is missing or too short (it needs at least 32 characters). Generate one with:\n" +
+        `  node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"\n` +
+        "and add it to server/.env as JWT_SECRET=..."
     );
     process.exit(1);
   }
@@ -23,8 +32,20 @@ async function start() {
   console.log("Connected to MongoDB");
 
   await seedCatalogIfEmpty();
+  await seedDemoSellerIfMissing();
 
-  app.listen(config.port, () => {
+  // In Express 5 the listen callback also receives startup errors (for
+  // example a port that is already taken), so it has to check for them.
+  app.listen(config.port, (err) => {
+    if (err) {
+      console.error(`Could not start the server on port ${config.port}: ${err.message}`);
+      if (err.code === "EADDRINUSE") {
+        console.error(
+          "Another program is already using this port, most likely an older server still running in another terminal. Close it and try again."
+        );
+      }
+      process.exit(1);
+    }
     console.log(`API running on http://localhost:${config.port}`);
   });
 }

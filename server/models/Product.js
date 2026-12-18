@@ -53,7 +53,17 @@ const productSchema = new mongoose.Schema(
       minlength: [10, "Description must be at least 10 characters"],
       maxlength: [500, "Description is too long"],
     },
+    // Display name shown on the product ("by ...").
     seller: { type: String, trim: true, default: "" },
+
+    // The seller account that created this listing. The starter catalog has
+    // no owner. Used for the dashboard and for edit/delete permissions.
+    owner: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    },
 
     // "catalog" = the starter products, read-only through the API.
     // "seller"  = listings created from the seller dashboard.
@@ -72,6 +82,7 @@ const productSchema = new mongoose.Schema(
       transform: (_doc, ret) => {
         ret.id = ret._id.toString();
         delete ret._id;
+        delete ret.owner; // internal; the browser doesn't need it
         return ret;
       },
     },
