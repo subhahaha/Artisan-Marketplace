@@ -1,22 +1,34 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { useAuth } from "../context/AuthContext";
 import { checkoutSchema } from "../schemas/checkoutSchema";
+import { createOrder } from "../api/ordersApi";
+import { submitToEsewa } from "../utils/esewaRedirect";
+import { refreshAfterOrder } from "../utils/refreshAfterOrder";
+import { Field, inputClass } from "../components/FormField";
 
 export default function Checkout() {
   const { cart, total, clearCart } = useCart();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [serverError, setServerError] = useState("");
+  const [redirecting, setRedirecting] = useState(false);
 
   const {
     register,
     handleSubmit,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
-      fullName: "",
-      email: "",
+      fullName: user?.name ?? "",
+      email: user?.email ?? "",
       phone: "",
       address: "",
       city: "",
@@ -24,20 +36,40 @@ export default function Checkout() {
     },
   });
 
-  const onSubmit = async (data) => {
-    // simulate a network request — in a real app this would POST to a backend
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    console.log("Order placed:", { ...data, items: cart, total });
-    clearCart();
-    navigate("/order-confirmed");
+  const paymentMethod = watch("paymentMethod");
+
+  const onSubmit = async ({ paymentMethod, ...shipping }) => {
+    setServerError("");
+    try {
+      // Only product ids and quantities are sent. The server looks up the
+      // real prices itself, so the total can't be changed from the browser.
+      const result = await createOrder({
+        items: cart.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        shipping,
+        paymentMethod,
+        clientOrigin: window.location.origin,
+      });
+      refreshAfterOrder(queryClient);
+
+      // eSewa: leave our site to pay. The cart is kept until payment is confirmed.
+      if (result.payment) {
+        setRedirecting(true);
+        submitToEsewa(result.payment.url, result.payment.fields);
+        return;
+      }
+
+      // Cash on delivery: done
+      clearCart();
+      navigate(`/order-confirmed/${result.order.id}`, { replace: true });
+    } catch (err) {
+      setServerError(err.message);
+    }
   };
 
   if (cart.length === 0) {
     return (
       <div className="max-w-6xl mx-auto px-6 py-20 text-center">
-        <p className="font-display text-2xl text-plum mb-2">
-          Your cart is empty
-        </p>
+        <p className="font-display text-2xl text-plum mb-2">Your cart is empty</p>
         <p className="text-ink-soft mb-6">
           Add something to your cart before checking out.
         </p>
@@ -51,78 +83,76 @@ export default function Checkout() {
     );
   }
 
+  const busy = isSubmitting || redirecting;
+
   return (
     <div className="max-w-3xl mx-auto px-6 py-10">
       <h1 className="font-display text-3xl text-plum mb-8">Checkout</h1>
 
+      <ul className="flex flex-col gap-2 mb-8 text-sm">
+        {cart.map((item) => (
+          <li key={item.id} className="flex justify-between gap-4 text-ink-soft">
+            <span className="truncate">
+              {item.name} × {item.quantity}
+            </span>
+            <span className="font-mono flex-shrink-0">
+              Rs. {(item.price * item.quantity).toLocaleString()}
+            </span>
+          </li>
+        ))}
+      </ul>
+
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
         <Field label="Full name" error={errors.fullName?.message}>
-          <input
-            {...register("fullName")}
-            type="text"
-            placeholder="Subha Maharjan"
-            className={inputClass(errors.fullName)}
-          />
+          <input {...register("fullName")} type="text" autoComplete="name" className={inputClass(errors.fullName)} />
         </Field>
 
         <Field label="Email" error={errors.email?.message}>
-          <input
-            {...register("email")}
-            type="email"
-            placeholder="you@example.com"
-            className={inputClass(errors.email)}
-          />
+          <input {...register("email")} type="email" autoComplete="email" className={inputClass(errors.email)} />
         </Field>
 
         <Field label="Phone" error={errors.phone?.message}>
-          <input
-            {...register("phone")}
-            type="tel"
-            placeholder="9812345678"
-            className={inputClass(errors.phone)}
-          />
+          <input {...register("phone")} type="tel" autoComplete="tel" placeholder="9812345678" className={inputClass(errors.phone)} />
         </Field>
 
         <Field label="Delivery address" error={errors.address?.message}>
-          <input
-            {...register("address")}
-            type="text"
-            placeholder="Street, ward, landmark"
-            className={inputClass(errors.address)}
-          />
+          <input {...register("address")} type="text" autoComplete="street-address" placeholder="Street, ward, landmark" className={inputClass(errors.address)} />
         </Field>
 
         <Field label="City" error={errors.city?.message}>
-          <input
-            {...register("city")}
-            type="text"
-            placeholder="Kathmandu"
-            className={inputClass(errors.city)}
-          />
+          <input {...register("city")} type="text" autoComplete="address-level2" placeholder="Kathmandu" className={inputClass(errors.city)} />
         </Field>
 
-        <Field label="Payment method" error={errors.paymentMethod?.message}>
+        <fieldset>
+          <legend className="block text-sm font-medium text-ink-soft mb-1.5">
+            Payment method
+          </legend>
           <div className="flex flex-col gap-2">
-            {[
-              { value: "cod", label: "Cash on delivery" },
-              { value: "esewa", label: "eSewa" },
-              { value: "khalti", label: "Khalti" },
-            ].map((option) => (
-              <label
-                key={option.value}
-                className="flex items-center gap-2 text-sm text-ink cursor-pointer"
-              >
-                <input
-                  {...register("paymentMethod")}
-                  type="radio"
-                  value={option.value}
-                  className="accent-plum"
-                />
-                {option.label}
-              </label>
-            ))}
+            <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+              <input {...register("paymentMethod")} type="radio" value="cod" className="accent-plum" />
+              Cash on delivery
+            </label>
+            <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+              <input {...register("paymentMethod")} type="radio" value="esewa" className="accent-plum" />
+              eSewa
+            </label>
           </div>
-        </Field>
+
+          {paymentMethod === "esewa" && (
+            <p className="text-xs text-ink-soft mt-2 bg-white/60 border border-gold/40 rounded-sm px-3 py-2">
+              Test mode, no real money is charged. On eSewa's page use eSewa ID{" "}
+              <span className="font-mono">9711111111</span>, password{" "}
+              <span className="font-mono">Nepal@123</span> and token{" "}
+              <span className="font-mono">123456</span>.
+            </p>
+          )}
+
+          {errors.paymentMethod && (
+            <p role="alert" className="text-red-600 text-xs mt-1">
+              {errors.paymentMethod.message}
+            </p>
+          )}
+        </fieldset>
 
         <div className="border-t border-ink/15 pt-5 flex items-center justify-between">
           <span className="font-display text-xl text-ink">Total</span>
@@ -131,34 +161,29 @@ export default function Checkout() {
           </span>
         </div>
 
+        {serverError && (
+          <div className="text-sm">
+            <p role="alert" className="text-red-600">{serverError}</p>
+            <Link to="/cart" className="text-plum font-medium hover:underline">
+              Review your cart
+            </Link>
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={busy}
           className="bg-plum text-paper px-8 py-3 rounded-sm font-medium hover:bg-plum-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {isSubmitting ? "Placing order…" : "Place order"}
+          {redirecting
+            ? "Redirecting to eSewa…"
+            : isSubmitting
+            ? "Placing order…"
+            : paymentMethod === "esewa"
+            ? "Pay with eSewa"
+            : "Place order"}
         </button>
       </form>
     </div>
   );
-}
-
-function Field({ label, error, children }) {
-  return (
-    <div>
-      <label className="block text-sm font-medium text-ink-soft mb-1.5">
-        {label}
-      </label>
-      {children}
-      {error && <p className="text-red-600 text-xs mt-1">{error}</p>}
-    </div>
-  );
-}
-
-function inputClass(error) {
-  return `w-full bg-white/70 border rounded-sm px-4 py-2.5 font-body text-ink focus:outline-none focus:ring-2 ${
-    error
-      ? "border-red-400 focus:ring-red-300"
-      : "border-ink/15 focus:ring-gold/60"
-  }`;
 }

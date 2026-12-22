@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 import { config } from "./config.js";
 import authRouter from "./routes/auth.js";
 import productsRouter from "./routes/products.js";
+import ordersRouter from "./routes/orders.js";
+import devEsewaRouter from "./routes/devEsewa.js";
 
 // The Express app is built here and started in index.js. Keeping them apart
 // means the app can be imported by tests without opening a port.
@@ -25,6 +27,10 @@ app.get("/health", (_req, res) => {
 
 app.use(authRouter);
 app.use(productsRouter);
+app.use(ordersRouter);
+
+// Fake eSewa for local testing only (never mounted in production)
+if (config.esewa.simulate) app.use(devEsewaRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });
@@ -55,7 +61,9 @@ app.use((err, _req, res, _next) => {
     });
   }
 
-  console.error(err);
+  // Expected rejections (a sold-out item, a bad request) aren't worth a log
+  // entry; only unexpected failures are.
+  if (!err.status || err.status >= 500) console.error(err);
   res.status(err.status || 500).json({
     error: err.status ? err.message : "Something went wrong on the server",
   });

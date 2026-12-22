@@ -9,8 +9,16 @@ dotenv.config({ path: path.join(here, ".env"), quiet: true });
 
 const stripTrailingSlash = (url) => url.trim().replace(/\/+$/, "");
 
+const port = Number(process.env.PORT) || 3001;
+
+// A fake eSewa payment page served by this server, for testing on your own
+// computer when eSewa's real test site is slow or unreachable. It can never
+// switch on in production.
+const simulateEsewa =
+  process.env.ESEWA_SIMULATOR === "true" && process.env.NODE_ENV !== "production";
+
 export const config = {
-  port: Number(process.env.PORT) || 3001,
+  port,
   mongoUri: process.env.MONGODB_URI,
 
   // Frontend origins allowed to call this API (CORS). Comma-separated, e.g.
@@ -28,4 +36,27 @@ export const config = {
 
   // Failed login/register attempts allowed per IP every 15 minutes.
   authRateLimit: Number(process.env.AUTH_RATE_LIMIT) || 10,
+
+  // eSewa ePay v2. The defaults below are eSewa's public TEST (UAT) values
+  // from developer.esewa.com.np, so no setup is needed for testing. For real
+  // payments you would set all four from your own eSewa merchant account.
+  esewa: {
+    simulate: simulateEsewa,
+    productCode: process.env.ESEWA_PRODUCT_CODE || "EPAYTEST",
+    secretKey: process.env.ESEWA_SECRET_KEY || "8gBm/:&EnhH.1/q",
+    formUrl: simulateEsewa
+      ? `http://localhost:${port}/dev/esewa/form`
+      : process.env.ESEWA_FORM_URL ||
+        "https://rc-epay.esewa.com.np/api/epay/main/v2/form",
+    // eSewa's documentation and SDKs list two hosts for the test status API,
+    // so both are tried in order. Set ESEWA_STATUS_URL to use just one.
+    statusUrls: simulateEsewa
+      ? [`http://localhost:${port}/dev/esewa/status`]
+      : process.env.ESEWA_STATUS_URL
+      ? [process.env.ESEWA_STATUS_URL]
+      : [
+          "https://rc.esewa.com.np/api/epay/transaction/status/",
+          "https://uat.esewa.com.np/api/epay/transaction/status/",
+        ],
+  },
 };

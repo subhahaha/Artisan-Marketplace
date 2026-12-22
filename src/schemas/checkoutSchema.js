@@ -26,7 +26,7 @@ export const checkoutSchema = z.object({
 
   city: z.string().trim().min(2, "City is required"),
 
-  paymentMethod: z.enum(["cod", "esewa", "khalti"], {
+  paymentMethod: z.enum(["cod", "esewa"], {
     error: "Select a payment method",
   }),
 });

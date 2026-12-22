@@ -44,6 +44,17 @@ function cartReducer(state, action) {
       );
     }
 
+    // Takes out exactly what an order contained. Used once a payment is
+    // confirmed, so paying for an OLD order doesn't wipe out whatever else
+    // the buyer has put in their cart since.
+    case "REMOVE_ORDERED":
+      return state.flatMap((item) => {
+        const ordered = action.items.find((o) => o.product === item.id);
+        if (!ordered) return [item];
+        const left = item.quantity - ordered.quantity;
+        return left > 0 ? [{ ...item, quantity: left }] : [];
+      });
+
     case "CLEAR_CART":
       return [];
 
@@ -64,6 +75,8 @@ export function CartProvider({ children }) {
   const removeItem = (id) => dispatch({ type: "REMOVE_ITEM", id });
   const setQuantity = (id, quantity) =>
     dispatch({ type: "SET_QUANTITY", id, quantity });
+  const removeOrderedItems = (items) =>
+    dispatch({ type: "REMOVE_ORDERED", items });
   const clearCart = () => dispatch({ type: "CLEAR_CART" });
 
   const itemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -71,7 +84,16 @@ export function CartProvider({ children }) {
 
   return (
     <CartContext.Provider
-      value={{ cart, addItem, removeItem, setQuantity, clearCart, itemCount, total }}
+      value={{
+        cart,
+        addItem,
+        removeItem,
+        setQuantity,
+        removeOrderedItems,
+        clearCart,
+        itemCount,
+        total,
+      }}
     >
       {children}
     </CartContext.Provider>

@@ -39,6 +39,9 @@ export default function Navbar() {
           {!isLoading &&
             (isAuthenticated ? (
               <>
+                <Link to="/orders" className="hover:text-plum transition-colors">
+                  Orders
+                </Link>
                 {user.role === "seller" && (
                   <Link to="/seller/dashboard" className="hover:text-plum transition-colors">
                     Dashboard

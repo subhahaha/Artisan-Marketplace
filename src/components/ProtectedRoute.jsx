@@ -18,7 +18,14 @@ export default function ProtectedRoute({ children, role }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    // Keep the query string too, so ?data=... from eSewa isn't lost
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: location.pathname + location.search }}
+        replace
+      />
+    );
   }
 
   if (role && user.role !== role) {

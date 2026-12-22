@@ -36,6 +36,10 @@ async function start() {
 
   // In Express 5 the listen callback also receives startup errors (for
   // example a port that is already taken), so it has to check for them.
+  if (config.esewa.simulate) {
+    console.log("eSewa SIMULATOR is ON: payments use a fake eSewa page on this server (local testing only)");
+  }
+
   app.listen(config.port, (err) => {
     if (err) {
       console.error(`Could not start the server on port ${config.port}: ${err.message}`);

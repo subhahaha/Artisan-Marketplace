@@ -5,6 +5,9 @@ import ProductDetail from "./pages/ProductDetail";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import OrderConfirmed from "./pages/OrderConfirmed";
+import Orders from "./pages/Orders";
+import PaymentSuccess from "./pages/PaymentSuccess";
+import PaymentFailure from "./pages/PaymentFailure";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import SellerDashboard from "./pages/SellerDashboard";
@@ -32,7 +35,40 @@ export default function App() {
             </ProtectedRoute>
           }
         />
-        <Route path="/order-confirmed" element={<OrderConfirmed />} />
+        <Route
+          path="/order-confirmed/:id"
+          element={
+            <ProtectedRoute>
+              <OrderConfirmed />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute>
+              <Orders />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* eSewa sends the buyer back to these two pages after paying */}
+        <Route
+          path="/payment/success"
+          element={
+            <ProtectedRoute>
+              <PaymentSuccess />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/payment/failure/:txn"
+          element={
+            <ProtectedRoute>
+              <PaymentFailure />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Seller accounts only */}
         <Route

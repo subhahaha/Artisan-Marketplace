@@ -5,6 +5,7 @@ import { z } from "zod";
 import User from "../models/User.js";
 import { signToken } from "../utils/jwt.js";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { parse } from "../utils/validate.js";
 import { config } from "../config.js";
 
 const router = Router();
@@ -35,20 +36,6 @@ const loginSchema = z.object({
   email,
   password: z.string({ error: "Password is required" }).min(1, "Password is required"),
 });
-
-function parse(schema, body) {
-  const result = schema.safeParse(body ?? {});
-  if (!result.success) {
-    const err = new Error("Validation failed");
-    err.status = 400;
-    err.details = result.error.issues.map((i) => ({
-      field: i.path.join("."),
-      message: i.message,
-    }));
-    throw err;
-  }
-  return result.data;
-}
 
 // Slows down password guessing. Only failed attempts count, so normal use
 // never hits the limit.
