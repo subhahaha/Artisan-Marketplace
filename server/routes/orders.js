@@ -73,11 +73,17 @@ const paymentWindowOpen = (order) => Date.now() - attemptStarted(order).getTime(
 
 const UNPAID = ["awaiting_payment", "payment_failed"];
 
+const ESEWA_OFF_MESSAGE = "eSewa payments aren't available right now. Please choose cash on delivery.";
+
 // ---------------------------------------------------------------------------
 // Create an order
 // ---------------------------------------------------------------------------
 router.post("/orders", requireAuth, async (req, res) => {
   const body = parse(createOrderSchema, req.body);
+
+  if (body.paymentMethod === "esewa" && !config.esewa.enabled) {
+    throw new HttpError(400, ESEWA_OFF_MESSAGE);
+  }
 
   // Same product listed twice? Add the quantities together.
   const wanted = new Map();
@@ -348,6 +354,8 @@ router.post("/orders/esewa/failure", requireAuth, async (req, res) => {
 // "Pay again" for an unpaid eSewa order: starts a fresh payment attempt
 // ---------------------------------------------------------------------------
 router.post("/orders/:id/esewa/retry", requireAuth, async (req, res) => {
+  if (!config.esewa.enabled) throw new HttpError(400, ESEWA_OFF_MESSAGE);
+
   const { clientOrigin } = parse(
     z.object({ clientOrigin: z.string({ error: "Missing return address" }) }),
     req.body

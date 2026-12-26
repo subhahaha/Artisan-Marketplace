@@ -42,6 +42,10 @@ export const config = {
   // payments you would set all four from your own eSewa merchant account.
   esewa: {
     simulate: simulateEsewa,
+    // Whether buyers are offered eSewa at all. Off unless switched on, so a
+    // deployed site never shows a payment option that can't work. The local
+    // simulator switches it on by itself.
+    enabled: simulateEsewa || process.env.ESEWA_ENABLED === "true",
     productCode: process.env.ESEWA_PRODUCT_CODE || "EPAYTEST",
     secretKey: process.env.ESEWA_SECRET_KEY || "8gBm/:&EnhH.1/q",
     formUrl: simulateEsewa

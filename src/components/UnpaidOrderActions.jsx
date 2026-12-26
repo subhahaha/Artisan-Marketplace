@@ -5,6 +5,7 @@ import { useCart } from "../context/CartContext";
 import { cancelOrder, retryEsewaPayment } from "../api/ordersApi";
 import { submitToEsewa } from "../utils/esewaRedirect";
 import { refreshAfterOrder } from "../utils/refreshAfterOrder";
+import { useConfig } from "../hooks/useConfig";
 
 // "Pay with eSewa" and "Cancel order" for an eSewa order that isn't paid yet.
 // Used on the orders list, the order page and the payment-failed page.
@@ -12,6 +13,7 @@ export default function UnpaidOrderActions({ order, onCancelled }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { removeOrderedItems } = useCart();
+  const { esewaEnabled } = useConfig();
 
   const [phase, setPhase] = useState("idle"); // idle | paying | redirecting | cancelling
   const [confirming, setConfirming] = useState(false);
@@ -66,17 +68,19 @@ export default function UnpaidOrderActions({ order, onCancelled }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          onClick={payAgain}
-          disabled={busy}
-          className="bg-plum text-paper px-5 py-2.5 rounded-sm text-sm font-medium hover:bg-plum-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {phase === "paying"
-            ? "Opening eSewa…"
-            : phase === "redirecting"
-            ? "Redirecting to eSewa…"
-            : "Pay with eSewa"}
-        </button>
+        {esewaEnabled && (
+          <button
+            onClick={payAgain}
+            disabled={busy}
+            className="bg-plum text-paper px-5 py-2.5 rounded-sm text-sm font-medium hover:bg-plum-light transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {phase === "paying"
+              ? "Opening eSewa…"
+              : phase === "redirecting"
+              ? "Redirecting to eSewa…"
+              : "Pay with eSewa"}
+          </button>
+        )}
 
         {confirming ? (
           <>

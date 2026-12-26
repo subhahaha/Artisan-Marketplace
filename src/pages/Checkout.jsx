@@ -10,12 +10,14 @@ import { createOrder } from "../api/ordersApi";
 import { submitToEsewa } from "../utils/esewaRedirect";
 import { refreshAfterOrder } from "../utils/refreshAfterOrder";
 import { Field, inputClass } from "../components/FormField";
+import { useConfig } from "../hooks/useConfig";
 
 export default function Checkout() {
   const { cart, total, clearCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { esewaEnabled, esewaSimulated } = useConfig();
   const [serverError, setServerError] = useState("");
   const [redirecting, setRedirecting] = useState(false);
 
@@ -132,18 +134,29 @@ export default function Checkout() {
               <input {...register("paymentMethod")} type="radio" value="cod" className="accent-plum" />
               Cash on delivery
             </label>
-            <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
-              <input {...register("paymentMethod")} type="radio" value="esewa" className="accent-plum" />
-              eSewa
-            </label>
+            {esewaEnabled && (
+              <label className="flex items-center gap-2 text-sm text-ink cursor-pointer">
+                <input {...register("paymentMethod")} type="radio" value="esewa" className="accent-plum" />
+                eSewa
+              </label>
+            )}
           </div>
 
-          {paymentMethod === "esewa" && (
+          {esewaEnabled && paymentMethod === "esewa" && (
             <p className="text-xs text-ink-soft mt-2 bg-white/60 border border-gold/40 rounded-sm px-3 py-2">
-              Test mode, no real money is charged. On eSewa's page use eSewa ID{" "}
-              <span className="font-mono">9711111111</span>, password{" "}
-              <span className="font-mono">Nepal@123</span> and token{" "}
-              <span className="font-mono">123456</span>.
+              {esewaSimulated ? (
+                <>
+                  Local simulator is on: you'll see a pretend eSewa page, and no
+                  real payment happens.
+                </>
+              ) : (
+                <>
+                  Test mode, no real money is charged. On eSewa's page use eSewa
+                  ID <span className="font-mono">9711111111</span>, password{" "}
+                  <span className="font-mono">Nepal@123</span> and token{" "}
+                  <span className="font-mono">123456</span>.
+                </>
+              )}
             </p>
           )}
 

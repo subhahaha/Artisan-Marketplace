@@ -25,6 +25,17 @@ app.get("/health", (_req, res) => {
   });
 });
 
+// Lets the frontend know which payment options to offer
+app.get("/config", (_req, res) => {
+  res.json({
+    payments: {
+      cod: true,
+      esewa: config.esewa.enabled,
+      esewaSimulated: config.esewa.simulate,
+    },
+  });
+});
+
 app.use(authRouter);
 app.use(productsRouter);
 app.use(ordersRouter);
