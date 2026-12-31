@@ -9,6 +9,7 @@ Note: the backend may take 30 seconds to wake up on first load if it's been idle
 ## Screenshots
 
 <img src="docs/screenshots/dashboard.png" alt="Dashboard" width="420">
+<img src="docs/screenshots/cart.png" alt="Dashboard" width="420">
 
 
 ## Description
