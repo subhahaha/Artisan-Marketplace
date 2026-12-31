@@ -46,6 +46,10 @@ const productSchema = new mongoose.Schema(
       trim: true,
       match: [/^https?:\/\/\S+$/i, "Image must be a valid http(s) URL"],
     },
+    imagePublicId: {
+    type: String,
+    default: "",
+    },
     description: {
       type: String,
       required: [true, "Description is required"],

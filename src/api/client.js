@@ -37,9 +37,64 @@ export class ApiError extends Error {
   }
 }
 
+// export async function request(path, { method = "GET", body, auth = false } = {}) {
+//   const headers = {};
+//   if (body !== undefined) headers["Content-Type"] = "application/json";
+//   if (auth) {
+//     const token = tokenStore.get();
+//     if (token) headers.Authorization = `Bearer ${token}`;
+//   }
+
+//   let res;
+//   try {
+//     res = await fetch(`${BASE_URL}${path}`, {
+//       method,
+//       headers,
+//       body: body !== undefined ? JSON.stringify(body) : undefined,
+//     });
+//   } catch {
+//     throw new ApiError(
+//       "Couldn't reach the server. Check your connection and try again.",
+//       0
+//     );
+//   }
+
+//   if (res.status === 204) return null;
+
+//   let data = null;
+//   try {
+//     data = await res.json();
+//   } catch {
+//     /* response had no JSON body */
+//   }
+
+//   if (!res.ok) {
+//     // The saved login was rejected (expired, or the account is gone).
+//     // Forget it and tell the rest of the app to log the user out.
+//     if (res.status === 401 && auth) {
+//       tokenStore.clear();
+//       window.dispatchEvent(new Event("auth:expired"));
+//     }
+//     throw new ApiError(
+//       data?.error || `Request failed (${res.status})`,
+//       res.status,
+//       data?.details
+//     );
+//   }
+
+//   return data;
+// }
+
+
 export async function request(path, { method = "GET", body, auth = false } = {}) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+
+  const isFormData = body instanceof FormData;
+
+  if (body !== undefined && !isFormData) {
+    headers["Content-Type"] = "application/json";
+  }
+
   if (auth) {
     const token = tokenStore.get();
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -50,7 +105,12 @@ export async function request(path, { method = "GET", body, auth = false } = {})
     res = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body:
+        body !== undefined
+          ? isFormData
+            ? body
+            : JSON.stringify(body)
+          : undefined,
     });
   } catch {
     throw new ApiError(
@@ -69,12 +129,11 @@ export async function request(path, { method = "GET", body, auth = false } = {})
   }
 
   if (!res.ok) {
-    // The saved login was rejected (expired, or the account is gone).
-    // Forget it and tell the rest of the app to log the user out.
     if (res.status === 401 && auth) {
       tokenStore.clear();
       window.dispatchEvent(new Event("auth:expired"));
     }
+
     throw new ApiError(
       data?.error || `Request failed (${res.status})`,
       res.status,

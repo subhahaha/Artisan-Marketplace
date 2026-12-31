@@ -26,7 +26,21 @@ export const productSchema = z.object({
     .int("Stock must be a whole number")
     .min(0, "Stock can't be negative"),
 
-  image: z.string().trim().url("Enter a valid image URL"),
+  // image: z.string().trim().url("Enter a valid image URL"),
+  image: z.union([
+  z.string().url("Select a product image"),
+  z.instanceof(File, {
+    message: "Please select a product image",
+  })
+    .refine(
+      (file) => file.type.startsWith("image/"),
+      "Only image files are allowed"
+    )
+    .refine(
+      (file) => file.size <= 5 * 1024 * 1024,
+      "Image must be smaller than 5MB"
+    ),
+]),
 
   description: z
     .string()

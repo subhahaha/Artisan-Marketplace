@@ -9,6 +9,8 @@ export default function ProductForm({ initialValues, onSubmit, submitLabel }) {
   const {
     register,
     handleSubmit,
+    watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(productSchema),
@@ -21,6 +23,12 @@ export default function ProductForm({ initialValues, onSubmit, submitLabel }) {
       description: "",
     },
   });
+  const selectedImage = watch("image");
+
+  const imagePreview =
+    selectedImage instanceof File
+      ? URL.createObjectURL(selectedImage)
+      : selectedImage || "";
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-5">
@@ -66,14 +74,37 @@ export default function ProductForm({ initialValues, onSubmit, submitLabel }) {
         </Field>
       </div>
 
-      <Field label="Image URL" error={errors.image?.message}>
+      {/* <Field label="Image URL" error={errors.image?.message}>
         <input
           {...register("image")}
           type="text"
           placeholder="https://..."
           className={inputClass(errors.image)}
         />
-      </Field>
+      </Field> */}
+
+      <Field label="Product image" error={errors.image?.message}>
+      <input
+        type="file"
+        accept="image/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+
+          if (file) {
+            setValue("image", file, { shouldValidate: true });
+          }
+        }}
+        className={inputClass(errors.image)}
+      />
+
+      {imagePreview && (
+        <img
+          src={imagePreview}
+          alt="Product preview"
+          className="mt-3 h-40 w-40 object-cover rounded-sm"
+        />
+      )}
+    </Field>
 
       <Field label="Description" error={errors.description?.message}>
         <textarea
