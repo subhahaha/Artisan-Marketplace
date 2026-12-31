@@ -6,7 +6,9 @@ A multi-vendor marketplace for handmade goods from local Nepali artisans — pot
 
 Note: the backend may take 30 seconds to wake up on first load if it's been idle.
 
-![Homepage screenshot](![alt text](image.png))
+## Screenshots
+
+<img src="docs/screenshots/dashboard.png" alt="Dashboard" width="420">
 
 
 ## Description
